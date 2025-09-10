@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="pl">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Slot Spinner TikTok</title>
+  <style>
+    body {
+      margin: 0;
+      background: transparent;
+      overflow: hidden;
+      font-family: Arial, sans-serif;
+    }
+
+    #slot-container {
+      width: 320px;
+      height: 100px;
+      margin: 20px auto;
+      border: 5px solid #222;
+      border-radius: 15px;
+      background: #111;
+      display: flex;
+      overflow: hidden;
+      position: relative;
+      box-shadow: 0 0 20px #0f0;
+    }
+
+    .reel {
+      flex: 1;
+      height: 100%;
+      overflow: hidden;
+      position: relative;
+      border-left: 1px solid #333;
+      border-right: 1px solid #333;
+      background: #000;
+    }
+
+    .reel:first-child {
+      border-left: none;
+    }
+
+    .reel:last-child {
+      border-right: none;
+    }
+
+    .symbols {
+      position: absolute;
+      top: 0;
+      width: 100%;
+      text-align: center;
+      font-size: 28px;
+      font-weight: bold;
+      color: #0f0;
+      user-select: none;
+      line-height: 100px;
+    }
+
+    #result-text {
+      text-align: center;
+      color: #0f0;
+      font-size: 36px;
+      font-weight: bold;
+      margin-top: 15px;
+      text-shadow: 0 0 10px #0f0;
+      min-height: 44px;
+    }
+
+    #confetti-canvas {
+      pointer-events: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 9999;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div id="slot-container">
+    <div class="reel" id="reel1"></div>
+    <div class="reel" id="reel2"></div>
+    <div class="reel" id="reel3"></div>
+  </div>
+  <div id="result-text"></div>
+  <canvas id="confetti-canvas"></canvas>
+
+  <script>
+    // === Konfiguracja symboli i szans
+    const symbols = ['NIC', 'COMBI 15M/S'];
+    // szanse - COMBI ma 1%, NIC 99%
+    const chances = [99, 1];
+    // Generuj tablicę symboli do losowego przewijania, proporcjonalnie do szans
+    function generateSymbolArray(length = 50) {
+      const arr = [];
+      for (let i = 0; i < length; i++) {
+        const r = Math.random() * 100;
+        if (r < chances[1]) arr.push(symbols[1]);
+        else arr.push(symbols[0]);
+      }
+      return arr;
+    }
+    // Reel class do animacji przewijania
+    class Reel {
+      constructor(elementId) {
+        this.container = document.getElementById(elementId);
+        this.symbolsArr = generateSymbolArray(50);
+        this.position = 0;
+        this.speed = 0;
+        this.maxSpeed = 50 + Math.random() * 20;
+        this.stopping = false;
+        this.stopped = false;
+        this.symbolHeight = 100;
+        this.createSymbols();
+      }
+      createSymbols() {
+        this.container.innerHTML = '';
+        this.symbolsEl = document.createElement('div');
+        this.symbolsEl.className = 'symbols';
+        this.symbolsEl.style.top = '0px';
+        // powtórz symbole 2 razy dla płynnej animacji
+        this.symbolsEl.innerHTML = this.symbolsArr.concat(this.symbolsArr).map(s => `<div>${s}</div>`).join('');
+        this.container.appendChild(this.symbolsEl);
+      }
+      update() {
+        if (!this.stopping) {
+          if (this.speed < this.maxSpeed) this.speed += 2;
+        } else {
+          this.speed -= 1.5;
+          if (this.speed <= 0) {
+            this.speed = 0;
+            this.stopped = true;
+            this.speed = 0;
+            // ustaw na symbol wynikowy (środkowy)
+            this.alignToSymbol();
+          }
+        }
+        this.position += this.speed;
+        this.position %= this.symbolsEl.offsetHeight / 2;
+        this.symbolsEl.style.top = `-${this.position}px`;
+      }
+      stop() {
+        this.stopping = true;
+      }
+      alignToSymbol() {
+        // zaokrągl do wysokości symbolu
+        let index = Math.round(this.position / this.symbolHeight);
+        this.position = index * this.symbolHeight;
+        this.symbolsEl.style.top = `-${this.position}px`;
+      }
+      getResultSymbol() {
+        let index = Math.floor(this.position / this.symbolHeight) % this.symbolsArr.length;
+        return this.symbolsArr[index];
+      }
+    }
+    // === Spinner Controller
+    const reel1 = new Reel('reel1');
+    const reel2 = new Reel('reel2');
+    const reel3 = new Reel('reel3');
+    let animationFrameId;
+    let spinStartTime;
+    let spinning = false;
+    let confettiActive = false;
+
+    function animate() {
+      reel1.update();
+      reel2.update();
+      reel3.update();
+      if (spinning) {
+        const elapsed = Date.now() - spinStartTime;
+        if (elapsed > 3000 && !reel1.stopping) {
+          reel1.stop();
+          reel2.stop();
+          reel3.stop();
+        }
+        if (reel1.stopped && reel2.stopped && reel3.stopped && !confettiActive) {
+          confettiActive = true;
+          showResult();
+        }
+      }
+      animationFrameId = requestAnimationFrame(animate);
+    }
+
+    function startSpin() {
+      if (spinning) return; // nie startuj, jeśli już kręci
+      spinning = true;
+      confettiActive = false;
+      spinStartTime = Date.now();
+      reel1.stopping = false;
+      reel1.stopped = false;
+      reel1.speed = 0;
+      reel1.maxSpeed = 50 + Math.random() * 20;
+      reel1.symbolsArr = generateSymbolArray(50);
+      reel1.createSymbols();
+      reel2.stopping = false;
+      reel2.stopped = false;
+      reel2.speed = 0;
+      reel2.maxSpeed = 50 + Math.random() * 20;
+      reel2.symbolsArr = generateSymbolArray(50);
+      reel2.createSymbols();
+      reel3.stopping = false;
+      reel3.stopped = false;
+      reel3.speed = 0;
+      reel3.maxSpeed = 50 + Math.random() * 20;
+      reel3.symbolsArr = generateSymbolArray(50);
+      reel3.createSymbols();
+      document.getElementById('result-text').textContent = '';
+    }
+
+    function showResult() {
+      // Wybierz wynik z 3 reelów (środkowy symbol)
+      const r1 = reel1.getResultSymbol();
+      const r2 = reel2.getResultSymbol();
+      const r3 = reel3.getResultSymbol();
+      const results = [r1, r2, r3];
+      // Sprawdź czy jest COMBI
+      if (results.includes('COMBI 15M/S')) {
+        document.getElementById('result-text').textContent = '🎉 Wygrałeś COMBI 15M/S! 🎉';
+        launchConfetti();
+      } else {
+        document.getElementById('result-text').textContent = 'Niestety NIC tym razem.';
+      }
+    }
+    // --- Konfetti (proste) ---
+    const confettiCanvas = document.getElementById('confetti-canvas');
+    const ctx = confettiCanvas.getContext('2d');
+    let confettiPieces = [];
+
+    function resizeCanvas() {
+      confettiCanvas.width = window.innerWidth;
+      confettiCanvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+    class ConfettiPiece {
+      constructor() {
+        this.x = Math.random() * confettiCanvas.width;
+        this.y = Math.random() * confettiCanvas.height - confettiCanvas.height;
+        this.size = 5 + Math.random() * 5;
+        this.speed = 2 + Math.random() * 3;
+        this.angle = Math.random() * 360;
+        this.color = `hsl(${Math.random() * 360}, 100%, 50%)`;
+        this.rotationSpeed = Math.random() * 10;
+      }
+      update() {
+        this.y += this.speed;
+        this.angle += this.rotationSpeed;
+        if (this.y > confettiCanvas.height) this.y = 0 - this.size;
+      }
+      draw() {
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        ctx.rotate((this.angle * Math.PI) / 180);
+        ctx.fillStyle = this.color;
+        ctx.fillRect(-this.size / 2, -this.size / 2, this.size, this.size);
+        ctx.restore();
+      }
+    }
+
+    function launchConfetti() {
+      confettiPieces = [];
+      for (let i = 0; i < 150; i++) {
+        confettiPieces.push(new ConfettiPiece());
+      }
+      requestAnimationFrame(confettiLoop);
+      setTimeout(() => {
+        confettiPieces = [];
+        ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+      }, 4000);
+    }
+
+    function confettiLoop() {
+      ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+      confettiPieces.forEach(p => {
+        p.update();
+        p.draw();
+      });
+      if (confettiPieces.length > 0) {
+        requestAnimationFrame(confettiLoop);
+      }
+    }
+    // --- Startujemy spinner automatycznie po załadowaniu
+    window.onload = () => {
+      startSpin();
+      animate();
+    }
+  </script>
+
+</body>
+
+</html>
